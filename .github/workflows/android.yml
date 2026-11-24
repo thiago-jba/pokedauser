@@ -99,6 +99,18 @@ jobs:
 
       # ---------- versão para navegador (computador) ----------
 
+      # O plano grátis do Supabase pausa o banco após 7 dias sem uso: uma consulta por dia o mantém ativo.
+      - name: Manter o banco de dados (Supabase) ativo
+        continue-on-error: true
+        run: |
+          URL=$(node -p "require('fs').readFileSync('src/sync/config.ts','utf8').match(/SUPABASE_URL = '([^']+)'/)[1]")
+          KEY=$(node -p "require('fs').readFileSync('src/sync/config.ts','utf8').match(/SUPABASE_KEY = '([^']+)'/)[1]")
+          for path in "rest/v1/colecao?select=version&limit=1" "auth/v1/settings"; do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL/$path")
+            echo "$path -> HTTP $CODE"
+          done
+          echo "::notice title=Banco de dados::consulta diária feita ($(date -u +%F))"
+
       - name: Preços dos boosters (TCGplayer)
         run: node scripts/booster-prices.mjs
         continue-on-error: true
