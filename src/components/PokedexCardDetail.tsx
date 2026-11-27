@@ -1,3 +1,4 @@
+import { formatDateTime } from '../collection';
 import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -71,6 +72,7 @@ export function PokedexCardDetail({ card, onClose, onRemove }: { card: PokedexCa
             ) : null}
             <Text style={styles.title}>{card.name}</Text>
             <Text style={styles.sub}>{`${card.setName} · ${card.localId}${card.official ? `/${card.official}` : ''}`}</Text>
+            {formatDateTime(card.addedAt) ? <Text style={styles.since}>{`Adicionada em ${formatDateTime(card.addedAt)}`}</Text> : null}
             <Text style={styles.sub}>
               {[card.variantLabel ?? 'Normal', card.category ? CATEGORY_LABELS[card.category as VariantCategory] : null, card.rarity]
                 .filter(Boolean)
@@ -135,6 +137,7 @@ export function PokedexCardDetail({ card, onClose, onRemove }: { card: PokedexCa
 }
 
 const styles = StyleSheet.create({
+  since: { color: colors.gold, fontSize: 12, marginTop: 4, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 12 },
   sheet: { backgroundColor: colors.sheet, borderRadius: 28, maxHeight: '92%', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },
   title: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 14, textAlign: 'center' },

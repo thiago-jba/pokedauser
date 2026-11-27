@@ -1,3 +1,4 @@
+import { formatDateTime } from '../collection';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -233,6 +234,7 @@ export function BoostersScreen() {
               ) : null}
               <Text style={styles.detailTitle}>{artTitle(current)}</Text>
               <Text style={styles.detailSub}>{current.setName}</Text>
+              {formatDateTime(current.addedAt) ? <Text style={styles.detailSince}>{`Adicionado em ${formatDateTime(current.addedAt)}`}</Text> : null}
               <Text style={styles.detailPrice}>
                 {boosterPrice(current.setId)
                   ? `Booster desta expansão: ${money(boosterPrice(current.setId)!)} (TCGplayer, preço de mercado)`
@@ -341,6 +343,7 @@ const styles = StyleSheet.create({
   sortItemText: { color: colors.text, fontSize: 15 },
   groupCount: { color: colors.gold, fontWeight: '900' },
   groupValue: { color: colors.textDim, fontSize: 11, fontWeight: '700' },
+  detailSince: { color: colors.gold, textAlign: 'center', fontSize: 12, fontWeight: '700', marginTop: -8, marginBottom: 12 },
   detailPrice: { color: colors.textDim, textAlign: 'center', fontSize: 12, marginTop: -6, marginBottom: 12 },
   plus: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   plusText: { color: colors.text, fontSize: 18, fontWeight: '900', marginTop: -2 },

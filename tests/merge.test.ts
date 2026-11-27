@@ -48,3 +48,13 @@ assert.equal((merge3(base, a, b) as any).settings.defaultCountry, 'US');
 const first: any = merge3(undefined, { owned: { x: { k1: 'BR' } } }, { owned: { x: { k2: 'BR' } } });
 assert.deepEqual(first.owned.x, { k1: 'BR', k2: 'BR' });
 console.log('OK: sincronização (junção de alterações)');
+
+// registro de data ao marcar: campo novo (ownedAt) não pode sumir por causa de versão antiga
+import { protectMissingParts as pmp } from '../src/sync/merge.ts';
+{
+  const base = { version: 1, collections: [], owned: { sv: { 'a#n': 'BR' } }, ownedAt: { sv: { 'a#n': '2026-11-27T20:00:00Z' } } };
+  const oldClient = { version: 1, collections: [], owned: { sv: { 'a#n': 'BR' } } };
+  const m = merge3(base, base, pmp(base, oldClient)) as any;
+  assert.equal(m.ownedAt.sv['a#n'], '2026-11-27T20:00:00Z');
+  console.log('OK: data de inclusão das cartas preservada na sincronização');
+}

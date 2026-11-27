@@ -167,3 +167,12 @@ export function applySavedFilters(entries: Entry[], f?: SavedFilters) {
       : entries;
   return { list, catSet, raritySet, active: catSet.size > 0 || raritySet.size > 0 };
 }
+
+/** "27/11/2026 às 17:12" (horário do aparelho). */
+export function formatDateTime(iso?: string): string | undefined {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

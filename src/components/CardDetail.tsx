@@ -5,7 +5,7 @@ import { Flag } from './Flag';
 import { useAppDimensions } from '../dimensions';
 import { Alert } from '../alert';
 import { cardImage, StoredCard, StoredSet } from '../api';
-import { cardVariants, otherVariants, ownedKey } from '../collection';
+import { cardVariants, otherVariants, ownedKey, formatDateTime } from '../collection';
 import type { SetPrefs } from '../collection';
 import { countryName } from '../countries';
 import { CountryPicker } from './CountryPicker';
@@ -33,7 +33,7 @@ const FOILS = ['cosmos', 'pokeball', 'masterball', 'galaxy', 'cracked-ice', 'gol
 
 export function CardDetail({ set, prefs, card, onClose }: { set: StoredSet; prefs: SetPrefs; card: StoredCard | null; onClose: () => void }) {
   const { width, height } = useAppDimensions();
-  const { ownedCountry, toggleOwned, setCountry, data, addCustomVariant, removeCustomVariant, includeVariant, excludeVariant, toggleEnglishImage } = useStore();
+  const { ownedCountry, ownedSince, toggleOwned, setCountry, data, addCustomVariant, removeCustomVariant, includeVariant, excludeVariant, toggleEnglishImage } = useStore();
   const [pickingFor, setPickingFor] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [type, setType] = useState('holo');
@@ -128,6 +128,13 @@ export function CardDetail({ set, prefs, card, onClose }: { set: StoredSet; pref
                       {CATEGORY_LABELS[v.category]}
                       {v.custom ? ' · adicionada por você' : ''}
                     </Text>
+                    {owned ? (
+                      <Text style={styles.since}>
+                        {formatDateTime(ownedSince(setId, k))
+                          ? `Adicionada em ${formatDateTime(ownedSince(setId, k))}`
+                          : 'Adicionada antes do registro de datas (27/11/2026)'}
+                      </Text>
+                    ) : null}
                     {v.custom ? (
                       <Pressable
                         hitSlop={8}
@@ -294,6 +301,7 @@ export function CardDetail({ set, prefs, card, onClose }: { set: StoredSet; pref
 }
 
 const styles = StyleSheet.create({
+  since: { color: colors.gold, fontSize: 11, marginTop: 2, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 12 },
   sheet: { backgroundColor: colors.sheet, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden', maxHeight: '92%' },
   title: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 14, textAlign: 'center' },

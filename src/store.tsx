@@ -19,6 +19,8 @@ interface Store {
   isOwned: (setId: string, key: string) => boolean;
   /** país da carta que eu tenho (undefined = não tenho) */
   ownedCountry: (setId: string, key: string) => string | undefined;
+  /** quando marquei a carta (ISO); undefined = marcada antes de existir o registro */
+  ownedSince: (setId: string, key: string) => string | undefined;
   setCountry: (setId: string, key: string, country: string) => void;
   setOwned: (setId: string, keys: string[], value: boolean) => void;
   toggleOwned: (setId: string, key: string) => void;
@@ -108,6 +110,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const owned = data.owned;
   const isOwned = useCallback((setId: string, key: string) => !!owned[setId]?.[key], [owned]);
   const ownedCountry = useCallback((setId: string, key: string) => owned[setId]?.[key], [owned]);
+  const ownedSince = useCallback((setId: string, key: string) => data.ownedAt?.[setId]?.[key], [data.ownedAt]);
+
+  // registra data e hora ao marcar e apaga ao desmarcar
+  const stampOwned = (d: AppData, setId: string, cur: Record<string, string>): AppData['ownedAt'] => {
+    const prev = d.ownedAt?.[setId] ?? {};
+    const now = new Date().toISOString();
+    const next: Record<string, string> = {};
+    for (const k of Object.keys(cur)) next[k] = prev[k] ?? (d.owned[setId]?.[k] ? '' : now);
+    for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+    return { ...(d.ownedAt ?? {}), [setId]: next };
+  };
 
   // marcar = país padrão das Configurações (Brasil, se não escolheu outro); quem já tem país mantém o seu
   const setOwned = useCallback((setId: string, keys: string[], value: boolean) => {
@@ -117,7 +130,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (value) cur[k] = cur[k] ?? d.settings?.defaultCountry ?? DEFAULT_COUNTRY;
         else delete cur[k];
       }
-      return { ...d, owned: { ...d.owned, [setId]: cur } };
+      return { ...d, owned: { ...d.owned, [setId]: cur }, ownedAt: stampOwned(d, setId, cur) };
     });
   }, []);
 
@@ -126,12 +139,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const cur = { ...(d.owned[setId] ?? {}) };
       if (cur[key]) delete cur[key];
       else cur[key] = d.settings?.defaultCountry ?? DEFAULT_COUNTRY;
-      return { ...d, owned: { ...d.owned, [setId]: cur } };
+      return { ...d, owned: { ...d.owned, [setId]: cur }, ownedAt: stampOwned(d, setId, cur) };
     });
   }, []);
 
   const setCountry = useCallback((setId: string, key: string, country: string) => {
-    setData((d) => ({ ...d, owned: { ...d.owned, [setId]: { ...(d.owned[setId] ?? {}), [key]: country } } }));
+    setData((d) => {
+      const cur = { ...(d.owned[setId] ?? {}), [key]: country };
+      return { ...d, owned: { ...d.owned, [setId]: cur }, ownedAt: stampOwned(d, setId, cur) };
+    });
   }, []);
 
   const upsertCollection = useCallback((set: StoredSet) => {
@@ -428,6 +444,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       data,
       isOwned,
       ownedCountry,
+      ownedSince,
       setCountry,
       setOwned,
       toggleOwned,
@@ -474,7 +491,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cloudSignOut,
       cloudSyncNow,
     }),
-    [data, isOwned, ownedCountry, setCountry, setOwned, toggleOwned, upsertCollection, removeCollection, addCustomVariant, removeCustomVariant, setRarityFilter, setCategoryFilter, setCardSort, prefsFor, setSetMode, includeVariant, excludeVariant, excludeVariants, restoreExcluded, toggleEnglishImage, setHomeSort, addPokedexCard, removePokedexCard, setPokedexFilters, addSpecial, removeSpecial, renameSpecial, addSpecialCard, removeSpecialCard, setSpecialCardCountry, setSpecialFilters, addBooster, removeBooster, setBoosterCountry, setBoostersSort, toggleBoosterSet, setBoostersCollapsed, setBoosterInnerSort, defaultCountry, setDefaultCountry, setHomeView, toggleEra, patchCollection, reload, cloud, cloudSignIn, cloudSignOut, cloudSyncNow],
+    [data, isOwned, ownedCountry, ownedSince, setCountry, setOwned, toggleOwned, upsertCollection, removeCollection, addCustomVariant, removeCustomVariant, setRarityFilter, setCategoryFilter, setCardSort, prefsFor, setSetMode, includeVariant, excludeVariant, excludeVariants, restoreExcluded, toggleEnglishImage, setHomeSort, addPokedexCard, removePokedexCard, setPokedexFilters, addSpecial, removeSpecial, renameSpecial, addSpecialCard, removeSpecialCard, setSpecialCardCountry, setSpecialFilters, addBooster, removeBooster, setBoosterCountry, setBoostersSort, toggleBoosterSet, setBoostersCollapsed, setBoosterInnerSort, defaultCountry, setDefaultCountry, setHomeView, toggleEra, patchCollection, reload, cloud, cloudSignIn, cloudSignOut, cloudSyncNow],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

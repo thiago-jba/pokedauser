@@ -25,6 +25,8 @@ export interface AppData {
   collections: CollectionEntry[];
   /** setId -> "cardId#variantKey" -> país da carta que eu tenho (código ISO, ex.: "BR") */
   owned: Record<string, Record<string, string>>;
+  /** setId -> "cardId#variantKey" -> data e hora em que marquei a carta (ISO). Cartas marcadas antes de 27/11/2026 não têm. */
+  ownedAt?: Record<string, Record<string, string>>;
   /** setId -> cardId -> variantes adicionadas à mão */
   custom: Record<string, Record<string, ApiVariantDetailed[]>>;
   /** setId -> último filtro de raridade usado */
@@ -144,6 +146,7 @@ export function normalizeData(d: any): AppData {
     version: 1,
     collections: d.collections,
     owned: migrateOwned(d.owned),
+    ownedAt: d.ownedAt ?? {},
     custom: d.custom ?? {},
     filters: d.filters ?? {},
     homeSort: d.homeSort,
@@ -270,6 +273,7 @@ export function restoreBackup(b: BackupFile) {
     version: 1,
     collections: b.data.collections,
     owned: migrateOwned(b.data.owned),
+    ownedAt: b.data.ownedAt ?? {},
     custom: b.data.custom ?? {},
     filters: b.data.filters ?? {},
     homeSort: b.data.homeSort,
