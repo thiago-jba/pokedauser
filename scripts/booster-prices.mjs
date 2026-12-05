@@ -157,5 +157,36 @@ notice(
 notice('Sem Booster Pack reconhecido', diag.slice(0, 40).join('\n') || 'nenhum');
 notice('Sem ligação com o TCGplayer', tcgdex.filter((s) => !pairs.some((p) => p.setId === s.id)).map((s) => `${s.id}=${s.name}[${abbrOf.get(s.id) ?? ''}]`).join(', '));
 
-// teste temporário
-await import('./probe-tot.mjs').catch((e) => console.log('::warning::probe ' + e));
+// ---------- Trick or Trade: lista de cartas (com foto e preço) de cada ano, para virar coleção no app ----------
+// O banco de cartas (TCGdex) não tem o Trick or Trade como expansão; o TCGplayer tem um grupo por ano.
+try {
+  const totGroups = groups.filter((g) => /trick or trade/i.test(g.name));
+  const totSets = [];
+  for (const g of totGroups) {
+    const year = (g.name.match(/20\d\d/) ?? [String(g.publishedOn ?? '').slice(0, 4)])[0] || '2022';
+    const prods = (await get(`https://tcgcsv.com/tcgplayer/3/${g.groupId}/products`))?.results ?? [];
+    const prices = (await get(`https://tcgcsv.com/tcgplayer/3/${g.groupId}/prices`))?.results ?? [];
+    const ext = (p, name) => (p.extendedData ?? []).find((e) => e.name === name)?.value;
+    const cards = prods
+      .filter((p) => ext(p, 'Number'))
+      .map((p) => {
+        const v = prices.filter((q) => q.productId === p.productId).map((q) => q.marketPrice ?? q.midPrice).filter((x) => x > 0);
+        return {
+          productId: p.productId,
+          name: String(p.name).replace(/\s+-\s+\d+\/\d+$/, '').trim(),
+          number: String(ext(p, 'Number')),
+          rarity: ext(p, 'Rarity') ?? null,
+          pokemon: !!ext(p, 'HP'),
+          usd: v.length ? Math.round(Math.min(...v) * 100) / 100 : null,
+        };
+      })
+      .sort((a, b) => a.number.localeCompare(b.number) || a.name.localeCompare(b.name));
+    if (cards.length) totSets.push({ id: `tot${year}`, year: Number(year), name: `Trick or Trade ${year}`, releaseDate: String(g.publishedOn ?? `${year}-09-01`).slice(0, 10), groupId: g.groupId, cards });
+    await sleep(150);
+  }
+  totSets.sort((a, b) => b.year - a.year);
+  writeFileSync('public/trick-or-trade.json', JSON.stringify({ updatedAt: new Date().toISOString(), source: 'TCGplayer (tcgcsv.com)', sets: totSets }));
+  notice('Trick or Trade', totSets.map((t) => `${t.name}: ${t.cards.length} cartas, ${t.cards.filter((c) => c.usd).length} com preço`).join('\n') || 'nenhum grupo');
+} catch (e) {
+  console.log(`::warning title=Trick or Trade::${e}`);
+}

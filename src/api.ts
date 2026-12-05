@@ -3,6 +3,7 @@
 // endpoint em inglês, que traz os valores sem tradução e é sempre o mais completo.
 
 import { ApiVariantDetailed, cleanRaw, detectSetWideStamps, rarityPt } from './variants';
+import { fetchTotSet, isTotSet, totSummaries } from './trickOrTrade';
 
 const BASE = 'https://api.tcgdex.net/v2';
 const PT = 'pt';
@@ -111,8 +112,8 @@ export async function fetchAllSets(): Promise<SetSummary[]> {
         official: s.cardCount?.official,
       };
     });
-  // mais recentes primeiro (a API devolve em ordem de lançamento)
-  return list.reverse();
+  // mais recentes primeiro (a API devolve em ordem de lançamento); + Trick or Trade (catálogo do TCGplayer)
+  return [...totSummaries(), ...list.reverse()];
 }
 
 interface ApiSetFull extends ApiSetBrief {
@@ -151,6 +152,7 @@ export async function fetchFullSet(
   setId: string,
   onProgress?: (done: number, total: number) => void,
 ): Promise<StoredSet> {
+  if (isTotSet(setId)) return fetchTotSet(setId);
   const [en, pt] = await Promise.all([
     getJson<ApiSetFull>(`${BASE}/${EN}/sets/${encodeURIComponent(setId)}`),
     getJsonOrNull<ApiSetFull>(`${BASE}/${PT}/sets/${encodeURIComponent(setId)}`),
@@ -200,6 +202,10 @@ export async function fetchFullSet(
 
 /** Dados básicos da coleção (data, era, código), sem baixar as cartas. */
 export async function fetchSetInfo(setId: string): Promise<{ releaseDate?: string; serieName?: string; code?: string }> {
+  if (isTotSet(setId)) {
+    const s = await fetchTotSet(setId);
+    return { releaseDate: s.releaseDate, serieName: s.serieName, code: s.code };
+  }
   const [en, pt] = await Promise.all([
     getJson<ApiSetFull>(`${BASE}/${EN}/sets/${encodeURIComponent(setId)}`),
     getJsonOrNull<ApiSetFull>(`${BASE}/${PT}/sets/${encodeURIComponent(setId)}`),

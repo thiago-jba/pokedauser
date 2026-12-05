@@ -5,3 +5,4 @@ ios/
 dist/
 *.log
 public/boosters-precos.json
+public/trick-or-trade.json

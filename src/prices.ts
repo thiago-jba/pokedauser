@@ -8,6 +8,7 @@ import { addDays, localDate, toDayPrices } from './evolution';
 import type { History } from './evolution';
 import { cardPrices } from './priceUtil';
 import type { VariantPrice } from './priceUtil';
+import { fetchTotPrices, isTotSet } from './trickOrTrade';
 
 export { fmtMoney, jornadaUrl, ligaUrl } from './priceUtil';
 export type { VariantPrice } from './priceUtil';
@@ -50,6 +51,7 @@ export async function fetchCardPrices(cardId: string): Promise<{ name?: string; 
 
 /** Preços de todas as cartas de uma coleção. */
 export async function fetchSetPrices(set: StoredSet, onProgress?: (done: number, total: number) => void): Promise<SetPrices> {
+  if (isTotSet(set.id)) return fetchTotPrices(set);
   const result: SetPrices = { fetchedAt: new Date().toISOString(), names: {}, cards: {} };
   const cards = set.cards;
   let next = 0;
