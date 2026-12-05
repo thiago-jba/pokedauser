@@ -1,6 +1,7 @@
 // Armazenamento local no celular (arquivos JSON na pasta privada do app).
 import { kvDelete, kvReadJson, kvWrite, readPickedFile, writeTempFile } from './kv';
 import type { SetSummary, StoredSet } from './api';
+import { totSummaries } from './trickOrTrade';
 import { ApiVariantDetailed, detectSetWideStamps, keyToVariant } from './variants';
 
 export interface CollectionEntry {
@@ -222,15 +223,23 @@ export function deleteSet(id: string) {
 
 const SETS_CACHE_DAYS = 3;
 
+// lista guardada antes de existir o Trick or Trade (ou de um ano novo): acrescenta na hora
+const withTot = (list: SetSummary[]): SetSummary[] => {
+  const ids = new Set(list.map((s) => s.id));
+  const extra = totSummaries().filter((s) => !ids.has(s.id));
+  return extra.length ? [...extra, ...list] : list;
+};
+
 export function loadSetsCache(): SetSummary[] | null {
   const c = kvReadJson<{ fetchedAt: string; list: SetSummary[] }>(SETS_CACHE);
   if (!c) return null;
   const age = Date.now() - new Date(c.fetchedAt).getTime();
-  return age < SETS_CACHE_DAYS * 86400000 ? c.list : null;
+  return age < SETS_CACHE_DAYS * 86400000 ? withTot(c.list) : null;
 }
 
 export function loadSetsCacheAnyAge(): SetSummary[] | null {
-  return kvReadJson<{ fetchedAt: string; list: SetSummary[] }>(SETS_CACHE)?.list ?? null;
+  const l = kvReadJson<{ fetchedAt: string; list: SetSummary[] }>(SETS_CACHE)?.list;
+  return l ? withTot(l) : null;
 }
 
 export function saveSetsCache(list: SetSummary[]) {
