@@ -15,29 +15,31 @@ header{padding:28px max(5vw,16px) 8px;max-width:980px;margin:auto}
 h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 6px}
 header p{color:var(--dim);margin:0}
 main{max-width:980px;margin:auto;padding:16px max(5vw,16px) 48px;display:grid;gap:10px}
-.row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
-.sym{width:72px;height:56px;display:grid;place-items:center;background:light-dark(#eceaf4,#24264a);border-radius:12px}
-.sym img{max-width:56px;max-height:44px}
-.pt{font-weight:800;font-size:17px}
+.row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.sym{width:120px;height:96px;display:grid;place-items:center;background:light-dark(#fff,#f4f3f8);border:1px solid var(--line);border-radius:14px}
+.sym img{width:84px;height:72px;object-fit:contain}
+.pt{font-weight:800;font-size:19px}
 .en{color:var(--dim);font-size:14px}
 .sub{color:var(--dim);font-size:13px;margin-top:2px}
 .code{font:800 15px/1 ui-monospace,monospace;color:var(--gold);text-align:right;white-space:nowrap}
+.reg{display:inline-grid;place-items:center;width:26px;height:26px;border:2px solid var(--ink);border-radius:5px;color:var(--ink);font:800 15px/1 system-ui,sans-serif}
 .code small{display:block;font:500 12px/1.6 system-ui,sans-serif;color:var(--dim)}
 h2{font-size:15px;color:var(--dim);margin:18px 0 0;font-weight:700}
 footer{max-width:980px;margin:auto;padding:0 max(5vw,16px) 40px;color:var(--dim);font-size:13px}
-@media(max-width:520px){.row{grid-template-columns:56px minmax(0,1fr);}.sym{width:56px;height:48px}.code{grid-column:2;text-align:left}.code small{display:inline;margin-left:6px}}
+@media(max-width:520px){.row{grid-template-columns:96px minmax(0,1fr);}.sym{width:96px;height:80px}.sym img{width:68px;height:60px}.code{grid-column:2;text-align:left}}
 </style>
 </head>
 <body>
 <header>
   <h1>Símbolos da série Espada e Escudo</h1>
-  <p>O símbolo fica no canto inferior esquerdo das cartas, ao lado do código da expansão e do número. Em ordem de lançamento.</p>
+  <p>Compare o desenho pequeno no canto inferior esquerdo da carta com os símbolos abaixo (em ordem de lançamento). Ao lado dele há uma letra numa caixinha — a marca de regulamento (D, E ou F) — que também ajuda a situar a época.</p>
 </header>
 <main id="list"></main>
-<footer>Imagens e dados: TCGdex (tcgdex.dev). As Galerias de Treinador, Galeria de Galar, Cofre Brilhante e Coleção Clássica usam o símbolo da expansão principal, com o código próprio.</footer>
+<footer>Imagens e dados: TCGdex (tcgdex.dev). As Galerias de Treinador, Galeria de Galar, Cofre Brilhante e Coleção Clássica usam o símbolo da expansão principal, com uma sigla pequena (TG, GG, SV) no número da carta. A marca de regulamento é a mais comum em cada expansão; algumas cartas reimpressas trazem outra letra.</footer>
 <script>
 {
-const S = (id, pt, en, code, date, total, sub) => ({ id, pt, en, code, date, total, sub });
+const S = (id, pt, en, code, date, total, sub) => ({ id, pt, en, code, date, total, sub, reg: REG[id] });
+const REG = { swsh1: 'D', swsh2: 'D', swsh3: 'D', 'swsh3.5': 'D', swsh4: 'D', 'swsh4.5': 'D', swsh5: 'E', swsh6: 'E', swsh7: 'E', cel25: 'E', swsh8: 'E', swsh9: 'F', swsh10: 'F', 'swsh10.5': 'F', swsh11: 'F', swsh12: 'F', 'swsh12.5': 'F' };
 const main = [
   S('swsh1', 'Espada e Escudo', 'Sword & Shield', 'SSH', '2020-02-07', 202),
   S('swsh2', 'Rixa Rebelde', 'Rebel Clash', 'RCL', '2020-05-01', 192),
@@ -66,7 +68,7 @@ const date = (d) => d.split('-').reverse().join('/');
 const row = (s) => `<div class="row">
   <div class="sym"><img src="https://assets.tcgdex.net/univ/swsh/${esc(s.id)}/symbol.png" alt="símbolo de ${esc(s.pt)}" loading="lazy"></div>
   <div><div class="pt">${esc(s.pt)}</div><div class="en">${esc(s.en)}</div>${s.sub ? `<div class="sub">${esc(s.sub)}</div>` : ''}</div>
-  <div class="code">${esc(s.code)}<small>${date(s.date)} · ${s.total} cartas</small></div>
+  <div class="code">${s.reg ? `<span class="reg">${s.reg}</span>` : ''}<small>${date(s.date)} · ${s.total} cartas</small></div>
 </div>`;
 document.getElementById('list').innerHTML =
   main.map(row).join('') + '<h2>Promos e especiais</h2>' + extra.map(row).join('');
