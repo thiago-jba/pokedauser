@@ -156,3 +156,6 @@ notice(
 );
 notice('Sem Booster Pack reconhecido', diag.slice(0, 40).join('\n') || 'nenhum');
 notice('Sem ligação com o TCGplayer', tcgdex.filter((s) => !pairs.some((p) => p.setId === s.id)).map((s) => `${s.id}=${s.name}[${abbrOf.get(s.id) ?? ''}]`).join(', '));
+
+// teste temporário
+await import('./probe-tot.mjs').catch((e) => console.log('::warning::probe ' + e));
