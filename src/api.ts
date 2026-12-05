@@ -3,7 +3,7 @@
 // endpoint em inglês, que traz os valores sem tradução e é sempre o mais completo.
 
 import { ApiVariantDetailed, cleanRaw, detectSetWideStamps, rarityPt } from './variants';
-import { fetchTotSet, isTotSet, totSummaries } from './trickOrTrade';
+import { fetchTotSet, isTotSet, loadTotFile, totSummaries } from './trickOrTrade';
 
 const BASE = 'https://api.tcgdex.net/v2';
 const PT = 'pt';
@@ -96,6 +96,7 @@ export async function fetchAllSets(): Promise<SetSummary[]> {
   const [en, pt] = await Promise.all([
     getJson<ApiSetBrief[]>(`${BASE}/${EN}/sets`),
     getJsonOrNull<ApiSetBrief[]>(`${BASE}/${PT}/sets`),
+    loadTotFile().catch(() => null), // para a busca já mostrar quantas cartas tem cada Trick or Trade
   ]);
   const ptById = new Map((pt ?? []).map((s) => [s.id, s]));
   const list: SetSummary[] = en
