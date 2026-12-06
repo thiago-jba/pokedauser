@@ -11,6 +11,8 @@ import { cachedRates, fmtMoney, getRates, jornadaUrl, ligaUrl, loadSetPrices, PO
 import type { Rates, VariantPrice } from '../prices';
 import type { PokedexCard } from '../storage';
 import { CARD_RATIO, colors } from '../theme';
+import { countryName } from '../countries';
+import { Flag } from './Flag';
 import { CATEGORY_LABELS } from '../variants';
 import type { VariantCategory } from '../variants';
 
@@ -72,6 +74,12 @@ export function PokedexCardDetail({ card, onClose, onRemove }: { card: PokedexCa
             ) : null}
             <Text style={styles.title}>{card.name}</Text>
             <Text style={styles.sub}>{`${card.setName} · ${card.localId}${card.official ? `/${card.official}` : ''}`}</Text>
+            {card.country ? (
+              <View style={styles.countryRow}>
+                <Flag code={card.country} size={16} />
+                <Text style={styles.countryText}>{countryName(card.country)}</Text>
+              </View>
+            ) : null}
             {formatDateTime(card.addedAt) ? <Text style={styles.since}>{`Adicionada em ${formatDateTime(card.addedAt)}`}</Text> : null}
             <Text style={styles.sub}>
               {[card.variantLabel ?? 'Normal', card.category ? CATEGORY_LABELS[card.category as VariantCategory] : null, card.rarity]
@@ -137,6 +145,8 @@ export function PokedexCardDetail({ card, onClose, onRemove }: { card: PokedexCa
 }
 
 const styles = StyleSheet.create({
+  countryRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  countryText: { color: colors.text, fontWeight: '700', fontSize: 13 },
   since: { color: colors.gold, fontSize: 12, marginTop: 4, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 12 },
   sheet: { backgroundColor: colors.sheet, borderRadius: 28, maxHeight: '92%', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },

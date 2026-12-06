@@ -9,6 +9,9 @@ import { useStore } from '../store';
 import { CARD_RATIO, colors } from '../theme';
 import { matchesQuery, normalize } from '../variants';
 import { CardPickerGrid } from './CardPickerGrid';
+import { countryName } from '../countries';
+import { CountryPicker } from './CountryPicker';
+import { Flag } from './Flag';
 import { CardScanner } from './CardScanner';
 import { setSearchText } from '../specials';
 import { ocrAvailable } from '../ocr';
@@ -87,7 +90,12 @@ export function AddPokedexCard({
   /** carta já identificada pela câmera da tela principal da Pokédex */
   prefill?: PokemonCardBrief;
 }) {
-  const { addPokedexCard, data } = useStore();
+  const { addPokedexCard, data, defaultCountry } = useStore();
+  const [country, setCountry] = useState(defaultCountry);
+  const [pickingCountry, setPickingCountry] = useState(false);
+  useEffect(() => {
+    if (visible) setCountry(defaultCountry);
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sets, setSets] = useState<SetSummary[]>(() => loadSetsCacheAnyAge() ?? []);
   const [pokemonCards, setPokemonCards] = useState<PokemonCardBrief[]>([]);
   const [setText, setSetText] = useState('');
@@ -270,6 +278,7 @@ export function AddPokedexCard({
       name: card.name,
       image: card.image,
       official: setById.get(card.setId)?.official,
+      country,
     });
     close();
   };
@@ -351,6 +360,13 @@ export function AddPokedexCard({
                   </View>
                 )}
                 {detail?.rarity ? <Text style={styles.rarity}>{`Raridade: ${detail.rarity}`}</Text> : null}
+
+                <Text style={[styles.label, { marginTop: 14 }]}>País</Text>
+                <Pressable style={styles.countryBtn} onPress={() => setPickingCountry(true)}>
+                  <Flag code={country} size={20} />
+                  <Text style={styles.countryText}>{countryName(country)}</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
               </View>
             ) : null}
 
@@ -368,6 +384,7 @@ export function AddPokedexCard({
             </View>
           </ScrollView>
           <CardScanner visible={scanning} onClose={() => setScanning(false)} onRead={onRead} />
+          <CountryPicker visible={pickingCountry} current={country} onPick={setCountry} onClose={() => setPickingCountry(false)} />
         </Pressable>
       </Pressable>
     </Modal>
@@ -399,6 +416,19 @@ const styles = StyleSheet.create({
   suggestTitle: { color: colors.text, fontWeight: '600' },
   suggestSub: { color: colors.textFaint, fontSize: 11, marginTop: 1 },
   rarity: { color: colors.textDim, fontSize: 12, marginTop: 8 },
+  countryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  countryText: { color: colors.text, fontWeight: '700', flex: 1 },
+  chevron: { color: colors.textFaint, fontSize: 22 },
   preview: { width: 180, height: 180 * CARD_RATIO, alignSelf: 'center', marginTop: 16, borderRadius: 10 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
   btn: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999, backgroundColor: colors.surface },

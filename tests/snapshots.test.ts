@@ -20,3 +20,14 @@ assert.deepEqual(back.specials[0].cards.map((c: any) => c.uid).sort(), ['p1', 'p
 assert.equal(back.pokedex['25'].length, 1);
 assert.equal(summarize(back).owned, 4);
 console.log('OK: versões guardadas e recuperação do que sumiu');
+
+// cartas da Pokédex de antes do campo de país ficam no Brasil; as que já têm país não mudam
+{
+  const { withPokedexCountry } = await import('../src/pokedexCountry.ts');
+  const l = withPokedexCountry<any>({ 25: [{ uid: 'a' }, { uid: 'b', country: 'JP' }] })[25];
+  assert.equal(l[0].country, 'BR');
+  assert.equal(l[1].country, 'JP');
+  const same = { 1: [{ uid: 'c', country: 'BR' }] };
+  assert.equal(withPokedexCountry(same), same);
+  console.log('OK país padrão da Pokédex = Brasil');
+}

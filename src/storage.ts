@@ -1,6 +1,7 @@
 // Armazenamento local no celular (arquivos JSON na pasta privada do app).
 import { kvDelete, kvRead, kvReadJson, kvWrite, readPickedFile, writeTempFile } from './kv';
 import type { SetSummary, StoredSet } from './api';
+import { withPokedexCountry } from './pokedexCountry';
 import { totSummaries } from './trickOrTrade';
 import { ApiVariantDetailed, detectSetWideStamps, keyToVariant } from './variants';
 
@@ -120,6 +121,8 @@ export interface PokedexCard {
   rarity?: string;
   /** nome em inglês (links das lojas) */
   nameEn?: string;
+  /** país da carta (código ISO, ex.: "BR"); cartas antigas sem país ficam no Brasil */
+  country?: string;
 }
 
 export interface AppSettings {
@@ -155,7 +158,7 @@ export function normalizeData(d: any): AppData {
     collapsedEras: d.collapsedEras ?? [],
     settings: d.settings ?? {},
     prefs: d.prefs ?? {},
-    pokedex: d.pokedex ?? {},
+    pokedex: withPokedexCountry(d.pokedex ?? {}),
     pokedexFilters: d.pokedexFilters ?? {},
     specials: (d.specials ?? []).map((c: any) => ({ ...c, cards: c.cards ?? [] })),
     boosters: d.boosters ?? [],
@@ -299,7 +302,7 @@ export function restoreBackup(b: BackupFile) {
     collapsedEras: b.data.collapsedEras ?? [],
     settings: b.data.settings ?? {},
     prefs: b.data.prefs ?? {},
-    pokedex: b.data.pokedex ?? {},
+    pokedex: withPokedexCountry(b.data.pokedex ?? {}),
     pokedexFilters: b.data.pokedexFilters ?? {},
     specials: b.data.specials ?? [],
     boosters: b.data.boosters ?? [],

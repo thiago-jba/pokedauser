@@ -46,6 +46,7 @@ interface Store {
   setHomeSort: (sort: string) => void;
   addPokedexCard: (dexId: number, card: Omit<PokedexCard, 'uid' | 'addedAt'>) => void;
   removePokedexCard: (dexId: number, uid: string) => void;
+  setPokedexCardCountry: (dexId: number, uid: string, country: string) => void;
   setPokedexFilters: (f: { categories?: string[]; rarities?: string[] }) => void;
   /** Coleções Especiais */
   addSpecial: (col: Omit<SpecialCollection, 'createdAt' | 'cards'>) => void;
@@ -281,6 +282,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const removePokedexCard = useCallback((dexId: number, uid: string) => {
     setData((d) => ({ ...d, pokedex: { ...(d.pokedex ?? {}), [dexId]: (d.pokedex?.[dexId] ?? []).filter((c) => c.uid !== uid) } }));
   }, []);
+  const setPokedexCardCountry = useCallback((dexId: number, uid: string, country: string) => {
+    setData((d) => ({
+      ...d,
+      pokedex: { ...(d.pokedex ?? {}), [dexId]: (d.pokedex?.[dexId] ?? []).map((c) => (c.uid === uid ? { ...c, country } : c)) },
+    }));
+  }, []);
   const setPokedexFilters = useCallback(
     (f: { categories?: string[]; rarities?: string[] }) => setData((d) => ({ ...d, pokedexFilters: { ...d.pokedexFilters, ...f } })),
     [],
@@ -485,6 +492,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setHomeSort,
       addPokedexCard,
       removePokedexCard,
+      setPokedexCardCountry,
       setPokedexFilters,
       addSpecial,
       removeSpecial,
@@ -512,7 +520,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cloudSyncNow,
       restoreSnapshot,
     }),
-    [data, isOwned, ownedCountry, ownedSince, setCountry, setOwned, toggleOwned, upsertCollection, removeCollection, addCustomVariant, removeCustomVariant, setRarityFilter, setCategoryFilter, setCardSort, prefsFor, setSetMode, includeVariant, excludeVariant, excludeVariants, restoreExcluded, toggleEnglishImage, setHomeSort, addPokedexCard, removePokedexCard, setPokedexFilters, addSpecial, removeSpecial, renameSpecial, addSpecialCard, removeSpecialCard, setSpecialCardCountry, setSpecialFilters, addBooster, removeBooster, setBoosterCountry, setBoostersSort, toggleBoosterSet, setBoostersCollapsed, setBoosterInnerSort, defaultCountry, setDefaultCountry, setHomeView, toggleEra, patchCollection, reload, cloud, cloudSignIn, cloudSignOut, cloudSyncNow, restoreSnapshot],
+    [data, isOwned, ownedCountry, ownedSince, setCountry, setOwned, toggleOwned, upsertCollection, removeCollection, addCustomVariant, removeCustomVariant, setRarityFilter, setCategoryFilter, setCardSort, prefsFor, setSetMode, includeVariant, excludeVariant, excludeVariants, restoreExcluded, toggleEnglishImage, setHomeSort, addPokedexCard, removePokedexCard, setPokedexCardCountry, setPokedexFilters, addSpecial, removeSpecial, renameSpecial, addSpecialCard, removeSpecialCard, setSpecialCardCountry, setSpecialFilters, addBooster, removeBooster, setBoosterCountry, setBoostersSort, toggleBoosterSet, setBoostersCollapsed, setBoosterInnerSort, defaultCountry, setDefaultCountry, setHomeView, toggleEra, patchCollection, reload, cloud, cloudSignIn, cloudSignOut, cloudSyncNow, restoreSnapshot],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

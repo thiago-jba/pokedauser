@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Flag } from '../components/Flag';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAppDimensions } from '../dimensions';
@@ -306,6 +307,13 @@ const PokedexTile = memo(function PokedexTile({
             );
           })
         )}
+        {owned ? (
+          <View style={styles.flags}>
+            {[...new Set(cards.map((c) => c.country ?? 'BR'))].slice(0, 3).map((code) => (
+              <Flag key={code} code={code} size={13} />
+            ))}
+          </View>
+        ) : null}
         {cards.length > 1 ? (
           <View style={styles.countBadge}>
             <Text style={styles.countText}>{`×${cards.length}`}</Text>
@@ -407,6 +415,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   name: { color: colors.text, fontSize: 11, marginTop: 4, fontWeight: '600' },
+  flags: { position: 'absolute', top: 4, left: 4, flexDirection: 'row', gap: 3, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 7, paddingHorizontal: 3, paddingVertical: 2 },
   countBadge: { position: 'absolute', top: 4, right: 4, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
   countText: { color: '#1a1300', fontWeight: '900', fontSize: 11 },
   noImg: { alignItems: 'center', justifyContent: 'center', padding: 6, backgroundColor: colors.surface2 },
