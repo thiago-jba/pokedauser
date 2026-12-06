@@ -9,6 +9,8 @@ import { IconButton } from '../components/ui';
 import { countryName } from '../countries';
 import { useStore } from '../store';
 import { WEB_URL } from '../sync/config';
+import * as DocumentPicker from 'expo-document-picker';
+import { readBackupFile } from '../storage';
 import { countRemoved, listSnapshots } from '../sync/snapshots';
 import type { SnapshotSummary } from '../sync/snapshots';
 import { formatDateTime } from '../collection';
@@ -155,6 +157,35 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             falta” traz de volta só o que não está na coleção atual — nada do que existe agora é apagado.
           </Text>
           {restored ? <Text style={styles.ok}>{restored}</Text> : null}
+          <Pressable
+            style={[styles.btn, { alignSelf: 'flex-start', marginTop: 12 }]}
+            onPress={async () => {
+              try {
+                const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', '*/*'], copyToCacheDirectory: true });
+                if (res.canceled || !res.assets?.[0]) return;
+                const b = await readBackupFile(res.assets[0].uri);
+                const missing = countRemoved(b.data, data);
+                if (!missing) {
+                  setRestored('Tudo o que está nesse arquivo já está na sua coleção.');
+                  return;
+                }
+                Alert.alert('Recuperar de um arquivo', `Trazer de volta ${missing} ${missing === 1 ? 'item' : 'itens'} do arquivo? Nada da coleção atual será apagado.`, [
+                  { text: 'Cancelar', style: 'cancel' },
+                  {
+                    text: 'Recuperar',
+                    onPress: () => {
+                      restoreSnapshot(b.data);
+                      setRestored(`Recuperado: ${missing} ${missing === 1 ? 'item' : 'itens'} do arquivo. As cartas das expansões recuperadas são baixadas em seguida.`);
+                    },
+                  },
+                ]);
+              } catch (e: any) {
+                setRestored(e?.message ?? 'Não foi possível ler o arquivo.');
+              }
+            }}
+          >
+            <Text style={styles.btnText}>Recuperar de um arquivo de backup…</Text>
+          </Pressable>
           {!versions.length ? <Text style={[styles.rowHint, { marginTop: 10 }]}>Nenhuma versão guardada ainda.</Text> : null}
           {versions.map((v, i) => {
             const missing = countRemoved(v.data, data);
