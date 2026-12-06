@@ -1,5 +1,5 @@
 // Armazenamento local no celular (arquivos JSON na pasta privada do app).
-import { kvDelete, kvReadJson, kvWrite, readPickedFile, writeTempFile } from './kv';
+import { kvDelete, kvRead, kvReadJson, kvWrite, readPickedFile, writeTempFile } from './kv';
 import type { SetSummary, StoredSet } from './api';
 import { totSummaries } from './trickOrTrade';
 import { ApiVariantDetailed, detectSetWideStamps, keyToVariant } from './variants';
@@ -175,8 +175,17 @@ function migrateOwned(owned: any): AppData['owned'] {
   return out;
 }
 
+const SAVED_AT = 'colecao_salva_em.txt';
+
 export function saveData(data: AppData) {
   kvWrite(MAIN, JSON.stringify(data));
+  // quando a coleção foi gravada pela última vez (a sincronização usa para saber se a cópia local está atrasada)
+  kvWrite(SAVED_AT, new Date().toISOString());
+}
+
+/** Momento da última gravação da coleção neste aparelho (vazio em versões antigas do app). */
+export function dataSavedAt(): string | null {
+  return kvRead(SAVED_AT);
 }
 
 const setCache = new Map<string, StoredSet>();

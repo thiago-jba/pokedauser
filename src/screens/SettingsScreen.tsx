@@ -9,12 +9,17 @@ import { IconButton } from '../components/ui';
 import { countryName } from '../countries';
 import { useStore } from '../store';
 import { WEB_URL } from '../sync/config';
+import { countRemoved, listSnapshots } from '../sync/snapshots';
+import type { SnapshotSummary } from '../sync/snapshots';
+import { formatDateTime } from '../collection';
 import { colors } from '../theme';
 
 /** Configurações do app. Novas opções entram aqui como novas linhas. */
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const insets = useSafeAreaInsets();
-  const { defaultCountry, setDefaultCountry, cloud, cloudSignIn, cloudSignOut, cloudSyncNow } = useStore();
+  const { data, defaultCountry, setDefaultCountry, cloud, cloudSignIn, cloudSignOut, cloudSyncNow, restoreSnapshot } = useStore();
+  const [versions, setVersions] = useState(() => listSnapshots());
+  const [restored, setRestored] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -142,6 +147,50 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             </>
           )}
         </View>
+        <Text style={[styles.section, { marginTop: 24 }]}>Versões guardadas neste aparelho</Text>
+        <View style={[styles.group, { padding: 16 }]}>
+          <GlassShine r={20} />
+          <Text style={styles.rowHint}>
+            O app guarda uma cópia da coleção por dia e antes de qualquer sincronização que tire itens. Se algo sumir, “Recuperar o que
+            falta” traz de volta só o que não está na coleção atual — nada do que existe agora é apagado.
+          </Text>
+          {restored ? <Text style={styles.ok}>{restored}</Text> : null}
+          {!versions.length ? <Text style={[styles.rowHint, { marginTop: 10 }]}>Nenhuma versão guardada ainda.</Text> : null}
+          {versions.map((v, i) => {
+            const missing = countRemoved(v.data, data);
+            return (
+              <View key={v.at + i} style={styles.version}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{formatDateTime(v.at)}</Text>
+                  <Text style={styles.rowHint}>{`${v.reason} · ${describe(v.summary)}`}</Text>
+                  <Text style={[styles.rowHint, missing ? { color: colors.gold } : null]}>
+                    {missing ? `${missing} ${missing === 1 ? 'item' : 'itens'} desta versão não estão na coleção atual` : 'tudo desta versão está na coleção atual'}
+                  </Text>
+                </View>
+                {missing ? (
+                  <Pressable
+                    style={[styles.btn, styles.btnPrimary]}
+                    onPress={() =>
+                      Alert.alert('Recuperar o que falta', `Trazer de volta ${missing} ${missing === 1 ? 'item' : 'itens'} da versão de ${formatDateTime(v.at)}? Nada da coleção atual será apagado.`, [
+                        { text: 'Cancelar', style: 'cancel' },
+                        {
+                          text: 'Recuperar',
+                          onPress: () => {
+                            restoreSnapshot(v.data);
+                            setRestored(`Recuperado: ${missing} ${missing === 1 ? 'item' : 'itens'} da versão de ${formatDateTime(v.at)}.`);
+                            setVersions(listSnapshots());
+                          },
+                        },
+                      ])
+                    }
+                  >
+                    <Text style={styles.btnPrimaryText}>Recuperar o que falta</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
       </ScrollView>
 
       <CountryPicker visible={picking} current={defaultCountry} onPick={setDefaultCountry} onClose={() => setPicking(false)} />
@@ -149,7 +198,13 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+function describe(s: SnapshotSummary): string {
+  return `${s.collections} coleções, ${s.owned} cartas marcadas, ${s.pokedex} na Pokédex, ${s.specials} especiais (${s.specialCards} cartas), ${s.boosters} boosters`;
+}
+
 const styles = StyleSheet.create({
+  version: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  ok: { color: colors.success, fontSize: 13, marginTop: 10, fontWeight: '700' },
   root: { flex: 1, backgroundColor: 'transparent' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, marginBottom: 12 },
   title: { color: colors.text, fontSize: 28, fontWeight: '900', letterSpacing: -0.4 },

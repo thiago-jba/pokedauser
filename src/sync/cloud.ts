@@ -139,15 +139,36 @@ async function tableError(r: Response): Promise<string> {
  * Sincroniza: junta a coleção deste aparelho com a da nuvem e grava o resultado nos dois lados.
  * Devolve a coleção juntada (que o app passa a usar).
  */
-export async function syncNow<T>(local: T): Promise<{ data: T; syncedAt: string }> {
+/**
+ * Sincroniza com a nuvem.
+ * - `persist` grava a coleção no aparelho; é chamado ANTES de gravar a base da sincronização,
+ *   para nunca ficar "base nova + coleção velha" (o que faria o app apagar na nuvem o que veio de outro aparelho).
+ * - `savedAt`: quando a coleção local foi gravada. Se for anterior à última sincronização, a cópia local
+ *   está atrasada (o app fechou antes de gravar): usa a base no lugar dela, em vez de tratar a diferença como exclusão.
+ */
+export async function syncNow<T>(
+  localIn: T,
+  persist: (data: T) => void,
+  savedAt: string | null,
+): Promise<{ data: T; syncedAt: string; recoveredStale: boolean }> {
   const s = await validSession();
+  let local = localIn;
+  let recoveredStale = false;
+  {
+    const base = kvReadJson<Base>(BASE);
+    if (base && savedAt && savedAt < base.syncedAt && !deepEqual(local, base.data)) {
+      local = base.data as T; // a cópia local é mais velha que a base: nada dela foi editado depois
+      recoveredStale = true;
+    }
+  }
   for (let attempt = 0; attempt < 4; attempt++) {
     const remote = await pull(s);
     const base = kvReadJson<Base>(BASE);
     const done = (version: number, data: T) => {
       const syncedAt = new Date().toISOString();
+      persist(data);
       kvWriteJson(BASE, { version, data, syncedAt });
-      return { data, syncedAt };
+      return { data, syncedAt, recoveredStale };
     };
 
     if (!remote) {

@@ -7,7 +7,8 @@ import type { StoredSet } from './api';
 import { allPossibleKeys, ownedKey } from './collection';
 import type { SetMode, SetPrefs } from './collection';
 import { deleteSetPrices } from './prices';
-import { AppData, CollectionEntry, deleteSet, loadData, normalizeData, PokedexCard, saveData, saveSet } from './storage';
+import { AppData, CollectionEntry, dataSavedAt, deleteSet, loadData, normalizeData, PokedexCard, saveData, saveSet } from './storage';
+import { countRemoved, dailySnapshot, restoreMissing, saveSnapshot } from './sync/snapshots';
 import type { BoosterEntry, SpecialCard, SpecialCollection } from './storage';
 import { DEFAULT_COUNTRY } from './countries';
 import { ApiVariantDetailed, variantKey } from './variants';
@@ -75,6 +76,7 @@ interface Store {
   cloudSignIn: (email: string, password: string, create: boolean) => Promise<void>;
   cloudSignOut: () => void;
   cloudSyncNow: () => Promise<void>;
+  restoreSnapshot: (snapshotData: unknown) => void;
 }
 
 export interface CloudState {
@@ -386,12 +388,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       do {
         again.current = false;
         const snapshot = dataRef.current;
-        const r = await syncNow(snapshot);
+        dailySnapshot(snapshot);
+        const r = await syncNow(snapshot, (d) => saveData(normalizeData(d)), dataSavedAt());
         const merged = normalizeData(r.data);
         // se mudou algo enquanto sincronizava, junta também
         const current = dataRef.current;
         const next = current === snapshot ? merged : normalizeData(merge3(snapshot, current, merged));
-        if (!deepEqual(next, current)) setData(next);
+        // a sincronização vai tirar itens: guarda antes a versão atual, para poder recuperar
+        if (countRemoved(current, next) > 0) saveSnapshot(current, 'antes de uma sincronização que tirou itens');
+        if (!deepEqual(next, current)) {
+          saveData(next);
+          setData(next);
+        }
         if (current !== snapshot) again.current = true;
         setCloud((c) => ({ ...c, lastSync: r.syncedAt, error: undefined, email: loadSession()?.user.email }));
       } while (again.current);
@@ -446,6 +454,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCloud((c) => ({ ...c, email: undefined, lastSync: undefined, error: undefined }));
   }, []);
   const cloudSyncNow = useCallback(() => runSync(), [runSync]);
+  /** Junta à coleção o que só existe numa versão guardada (nada atual é apagado) e sincroniza. */
+  const restoreSnapshot = useCallback((snapshotData: unknown) => {
+    setData((d) => normalizeData(restoreMissing(d, snapshotData)));
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -498,8 +510,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cloudSignIn,
       cloudSignOut,
       cloudSyncNow,
+      restoreSnapshot,
     }),
-    [data, isOwned, ownedCountry, ownedSince, setCountry, setOwned, toggleOwned, upsertCollection, removeCollection, addCustomVariant, removeCustomVariant, setRarityFilter, setCategoryFilter, setCardSort, prefsFor, setSetMode, includeVariant, excludeVariant, excludeVariants, restoreExcluded, toggleEnglishImage, setHomeSort, addPokedexCard, removePokedexCard, setPokedexFilters, addSpecial, removeSpecial, renameSpecial, addSpecialCard, removeSpecialCard, setSpecialCardCountry, setSpecialFilters, addBooster, removeBooster, setBoosterCountry, setBoostersSort, toggleBoosterSet, setBoostersCollapsed, setBoosterInnerSort, defaultCountry, setDefaultCountry, setHomeView, toggleEra, patchCollection, reload, cloud, cloudSignIn, cloudSignOut, cloudSyncNow],
+    [data, isOwned, ownedCountry, ownedSince, setCountry, setOwned, toggleOwned, upsertCollection, removeCollection, addCustomVariant, removeCustomVariant, setRarityFilter, setCategoryFilter, setCardSort, prefsFor, setSetMode, includeVariant, excludeVariant, excludeVariants, restoreExcluded, toggleEnglishImage, setHomeSort, addPokedexCard, removePokedexCard, setPokedexFilters, addSpecial, removeSpecial, renameSpecial, addSpecialCard, removeSpecialCard, setSpecialCardCountry, setSpecialFilters, addBooster, removeBooster, setBoosterCountry, setBoostersSort, toggleBoosterSet, setBoostersCollapsed, setBoosterInnerSort, defaultCountry, setDefaultCountry, setHomeView, toggleEra, patchCollection, reload, cloud, cloudSignIn, cloudSignOut, cloudSyncNow, restoreSnapshot],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

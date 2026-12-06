@@ -240,11 +240,14 @@ export function HomeScreen({ openSet, openSettings }: { openSet: (setId: string)
 
   // Coleções que chegaram pela nuvem (de outro aparelho) ainda sem as cartas neste aparelho: baixa sozinho
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   useEffect(() => {
     const missing = data.collections.filter((c) => !loadSet(c.setId));
     if (!missing.length) return;
     let alive = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     (async () => {
+      let failed = 0;
       for (let i = 0; i < missing.length && alive; i++) {
         const c = missing[i];
         setDownloading(`baixando cartas de ${c.namePt ?? c.nameEn} (${i + 1}/${missing.length})…`);
@@ -252,15 +255,18 @@ export function HomeScreen({ openSet, openSettings }: { openSet: (setId: string)
           saveSet(await fetchFullSet(c.setId));
           if (alive) setPricesVersion((v) => v + 1);
         } catch {
-          break; // sem internet: tenta na próxima vez
+          failed++; // falhou esta: segue com as outras e tenta de novo depois
         }
       }
-      if (alive) setDownloading(null);
+      if (!alive) return;
+      setDownloading(null);
+      if (failed && retryTick < 5) retry = setTimeout(() => setRetryTick((t) => t + 1), 60000);
     })();
     return () => {
       alive = false;
+      if (retry) clearTimeout(retry);
     };
-  }, [data.collections.map((c) => c.setId).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data.collections.map((c) => c.setId).join('|'), retryTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Coleções adicionadas antes desta versão não têm o código (ex.: 30C): busca só os dados básicos.
   useEffect(() => {
