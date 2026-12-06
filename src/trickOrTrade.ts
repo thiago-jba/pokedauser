@@ -122,3 +122,41 @@ export async function fetchTotPrices(set: StoredSet): Promise<SetPrices> {
   }
   return { fetchedAt: new Date().toISOString(), names, cards };
 }
+
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+const numKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z]*)0+(?=\d)/, '$1');
+
+/** Cartas de um ano do Trick or Trade cujo nome contém o nome do Pokémon. */
+export async function totCardsOf(setId: string, pokemonName: string): Promise<TotCard[]> {
+  const f = await loadTotFile();
+  const t = f.sets.find((s) => s.id === setId);
+  const n = norm(pokemonName);
+  return (t?.cards ?? []).filter((c) => norm(c.name).includes(n));
+}
+
+/**
+ * Carta original (da expansão de onde veio a reimpressão) de uma carta do Trick or Trade.
+ * Número impresso "054/162": mesmo número, coleção com 162 cartas oficiais e nome igual.
+ */
+export function matchTotOriginal<C extends { setId: string; localId: string; name: string }>(
+  tot: Pick<TotCard, 'name' | 'number'>,
+  cands: C[],
+  officialOf: (setId: string) => number | undefined,
+): C | undefined {
+  const [num, total] = tot.number.split('/').map((x) => x.trim());
+  const tn = norm(tot.name);
+  const same = cands.filter((c) => {
+    const cn = norm(c.name);
+    return numKey(c.localId) === numKey(num) && cn && (tn.startsWith(cn) || cn.startsWith(tn));
+  });
+  if (!total) return same.length === 1 ? same[0] : undefined;
+  const exact = same.filter((c) => officialOf(c.setId) === Number(total));
+  if (exact.length) return exact[0];
+  const unknown = same.filter((c) => officialOf(c.setId) === undefined);
+  return unknown.length === 1 ? unknown[0] : undefined;
+}

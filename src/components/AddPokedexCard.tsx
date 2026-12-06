@@ -14,6 +14,8 @@ import { CountryPicker } from './CountryPicker';
 import { Flag } from './Flag';
 import { CardScanner } from './CardScanner';
 import { setSearchText } from '../specials';
+import { isTotSet, matchTotOriginal, totCardsOf, totImage } from '../trickOrTrade';
+import type { TotCard } from '../trickOrTrade';
 import { ocrAvailable } from '../ocr';
 import { Chip } from './ui';
 
@@ -93,6 +95,10 @@ export function AddPokedexCard({
   const { addPokedexCard, data, defaultCountry } = useStore();
   const [country, setCountry] = useState(defaultCountry);
   const [pickingCountry, setPickingCountry] = useState(false);
+  // Trick or Trade: carimbo de abóbora (a carta é a da expansão original) e o ano
+  const [tot, setTot] = useState(false);
+  const [totYear, setTotYear] = useState<number | undefined>(undefined);
+  const [totCards, setTotCards] = useState<TotCard[]>([]);
   useEffect(() => {
     if (visible) setCountry(defaultCountry);
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,6 +163,11 @@ export function AddPokedexCard({
   // cartas da coleção escolhida
   useEffect(() => {
     if (!setId) return setSetCards([]);
+    if (isTotSet(setId)) {
+      setSetCards([]);
+      totCardsOf(setId, pokemonName).then(setTotCards).catch(() => setTotCards([]));
+      return;
+    }
     fetchSetCards(setId).then(setSetCards).catch(() => setSetCards([]));
   }, [setId]);
 
@@ -192,10 +203,14 @@ export function AddPokedexCard({
     if (!setId || card) return [];
     const t = cardText.trim();
     const num = (x: string) => (/^\d+$/.test(x) ? Number(x) : Infinity);
+    if (isTotSet(setId))
+      return totCards
+        .map((c) => ({ id: `${setId}-${c.productId}`, setId, localId: c.number, name: c.name, imageUrl: totImage(c.productId) }))
+        .filter((c) => !t || matchesQuery(`${c.name} ${c.localId}`, t));
     return candidates
       .filter((c) => c.setId === setId && (!t || matchesCardNumber(c.localId, t) || matchesQuery(`${c.name} ${c.localId}`, t)))
       .sort((a, b) => num(a.localId) - num(b.localId) || a.localId.localeCompare(b.localId));
-  }, [setId, card, candidates, cardText]);
+  }, [setId, card, candidates, cardText, totCards]);
 
   const cardTitle = (c: PokemonCardBrief) => {
     const official = setById.get(c.setId)?.official;
@@ -217,7 +232,27 @@ export function AddPokedexCard({
     setCard(null);
     setCardText('');
   };
+  // carta do Trick or Trade: acha a carta original e já marca o carimbo
+  const pickTot = (id: string) => {
+    if (!setId) return;
+    const tc = totCards.find((c) => `${setId}-${c.productId}` === id);
+    if (!tc) return;
+    const year = Number(setId.slice(3));
+    const orig = matchTotOriginal(tc, [...pokemonCards, ...setCards], (sid) => setById.get(sid)?.official);
+    if (!orig) {
+      setScanMsg(`Não achei a carta original de ${tc.name} ${tc.number}. Escolha a expansão escrita no rodapé da carta e marque o carimbo Trick or Trade.`);
+      return;
+    }
+    setCard(orig);
+    setSetId(orig.setId);
+    setSetText(setName(orig.setId));
+    setCardText(cardTitle(orig));
+    setTot(true);
+    setTotYear(year);
+    setScanMsg(`🎃 Trick or Trade ${year}: é a carta ${tc.number} de ${setName(orig.setId)}. O carimbo já está marcado — confira o tipo e toque em Adicionar.`);
+  };
   const pickCard = (id: string) => {
+    if (setId && isTotSet(setId)) return pickTot(id);
     const c = [...pokemonCards, ...setCards].find((x) => x.id === id);
     if (!c) return;
     setCard(c);
@@ -257,6 +292,9 @@ export function AddPokedexCard({
     setCardText('');
     setCard(null);
     setScanMsg(null);
+    setTot(false);
+    setTotYear(undefined);
+    setTotCards([]);
   };
   const close = () => {
     reset();
@@ -279,6 +317,8 @@ export function AddPokedexCard({
       image: card.image,
       official: setById.get(card.setId)?.official,
       country,
+      stamp: tot ? 'trick-or-trade' : undefined,
+      stampYear: tot ? totYear : undefined,
     });
     close();
   };
@@ -331,8 +371,17 @@ export function AddPokedexCard({
               <CardPickerGrid
                 cards={gridCards}
                 onPick={(c) => pickCard(c.id)}
-                emptyText={cardText.trim() ? 'Nenhuma carta com esse número ou nome.' : `Nenhuma carta de ${pokemonName} nesta expansão.`}
+                emptyText={
+                  cardText.trim()
+                    ? 'Nenhuma carta com esse número ou nome.'
+                    : isTotSet(setId)
+                      ? `Nenhuma carta de ${pokemonName} no ${setName(setId)}.`
+                      : `Nenhuma carta de ${pokemonName} nesta expansão.`
+                }
               />
+            ) : null}
+            {setId && !card && isTotSet(setId) && gridCards.length ? (
+              <Text style={styles.rarity}>Toque na carta: eu acho a carta original (da expansão do rodapé) e já marco o carimbo de abóbora.</Text>
             ) : null}
             {setId && card ? (
               <Pressable
@@ -360,6 +409,16 @@ export function AddPokedexCard({
                   </View>
                 )}
                 {detail?.rarity ? <Text style={styles.rarity}>{`Raridade: ${detail.rarity}`}</Text> : null}
+                <View style={{ flexDirection: 'row', marginTop: 10 }}>
+                  <Chip label={tot ? '✓ 🎃 Carimbo Trick or Trade' : '🎃 Carimbo Trick or Trade'} active={tot} onPress={() => setTot(!tot)} />
+                </View>
+                {tot ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, marginTop: 8 }}>
+                    {[2022, 2023, 2024, 2025].map((y) => (
+                      <Chip key={y} label={String(y)} active={totYear === y} onPress={() => setTotYear(totYear === y ? undefined : y)} />
+                    ))}
+                  </View>
+                ) : null}
 
                 <Text style={[styles.label, { marginTop: 14 }]}>País</Text>
                 <Pressable style={styles.countryBtn} onPress={() => setPickingCountry(true)}>

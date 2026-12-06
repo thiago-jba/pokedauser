@@ -16,6 +16,8 @@ export interface PokemonCardBrief {
   localId: string;
   name: string;
   image?: string;
+  /** foto completa (quando não vem da TCGdex, ex.: Trick or Trade do TCGplayer) */
+  imageUrl?: string;
 }
 
 const SPECIES_URL = 'https://pokeapi.co/api/v2/pokemon-species?limit=3000';

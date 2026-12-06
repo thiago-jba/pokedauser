@@ -130,7 +130,7 @@ export function SpecialScreen({ uid, onBack }: { uid: string; onBack: () => void
         {`${c.localId}${c.official && /^\d+$/.test(c.localId) ? `/${c.official}` : ''} · ${c.name}`}
       </Text>
       <Text style={styles.cardType} numberOfLines={1}>
-        {`${c.variantLabel ?? 'Normal'}${c.stamp === 'trick-or-trade' ? ' · 🎃 Trick or Trade' : ''}`}
+        {`${c.variantLabel ?? 'Normal'}${c.stamp === 'trick-or-trade' ? ` · 🎃 Trick or Trade${c.stampYear ? ` ${c.stampYear}` : ''}` : ''}`}
       </Text>
     </Pressable>
   );

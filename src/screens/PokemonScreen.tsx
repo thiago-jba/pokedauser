@@ -83,7 +83,7 @@ export function PokemonScreen({ dexId, onBack, prefill }: { dexId: number; onBac
               {`${item.localId}${item.official ? `/${item.official}` : ''} · ${item.name}`}
             </Text>
             <Text style={styles.cardType} numberOfLines={1}>
-              {[item.variantLabel ?? 'Normal', item.rarity].filter(Boolean).join(' · ')}
+              {[item.variantLabel ?? 'Normal', item.stamp === 'trick-or-trade' ? `🎃 Trick or Trade${item.stampYear ? ` ${item.stampYear}` : ''}` : null, item.rarity].filter(Boolean).join(' · ')}
             </Text>
           </Pressable>
         )}

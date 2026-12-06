@@ -123,6 +123,10 @@ export interface PokedexCard {
   nameEn?: string;
   /** país da carta (código ISO, ex.: "BR"); cartas antigas sem país ficam no Brasil */
   country?: string;
+  /** carimbo especial que a versão do banco de cartas não traz (ex.: abóbora do Trick or Trade) */
+  stamp?: 'trick-or-trade';
+  /** ano do Trick or Trade, quando conhecido */
+  stampYear?: number;
 }
 
 export interface AppSettings {

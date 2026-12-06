@@ -336,13 +336,14 @@ function VariantBadges({ cards }: { cards: PokedexCard[] }) {
     if (label === 'Normal' && (!c.category || c.category === 'normal')) continue;
     if (!seen.has(label)) seen.set(label, c.category);
   }
-  if (!seen.size) return null;
-  const list = [...seen.entries()];
+  const stamped = cards.some((c) => c.stamp === 'trick-or-trade');
+  if (!seen.size && !stamped) return null;
+  const list: [string, string | undefined][] = [...(stamped ? [['🎃 ToT', 'tot'] as [string, string]] : []), ...seen.entries()];
   const shown = list.slice(0, 2);
   return (
     <View style={styles.variants} pointerEvents="none">
       {shown.map(([label, cat]) => {
-        const fc = finishColors[cat === 'reverse' ? 'reverse' : cat === 'holo' ? 'holo' : 'special'];
+        const fc = cat === 'tot' ? { bg: 'rgba(240,120,20,0.9)', fg: '#fff' } : finishColors[cat === 'reverse' ? 'reverse' : cat === 'holo' ? 'holo' : 'special'];
         return (
           <View key={label} style={[styles.variantBadge, { backgroundColor: fc.bg }]}>
             <Text style={[styles.variantText, { color: fc.fg }]} numberOfLines={1}>

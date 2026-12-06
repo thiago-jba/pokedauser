@@ -33,8 +33,8 @@ export function CardPickerGrid({
             return (
               <Pressable key={c.id} onPress={() => onPick(c)} style={{ width: tile }}>
                 <View style={[styles.frame, { height: tile * CARD_RATIO }, on && styles.frameOn]}>
-                  {c.image ? (
-                    <Image source={{ uri: `${c.image}/low.webp` }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" recyclingKey={c.id} />
+                  {c.image || c.imageUrl ? (
+                    <Image source={{ uri: c.imageUrl ?? `${c.image}/low.webp` }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" recyclingKey={c.id} />
                   ) : (
                     <View style={styles.noImg}>
                       <Text style={styles.noImgText} numberOfLines={4}>

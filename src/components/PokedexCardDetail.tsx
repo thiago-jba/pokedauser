@@ -74,6 +74,9 @@ export function PokedexCardDetail({ card, onClose, onRemove }: { card: PokedexCa
             ) : null}
             <Text style={styles.title}>{card.name}</Text>
             <Text style={styles.sub}>{`${card.setName} · ${card.localId}${card.official ? `/${card.official}` : ''}`}</Text>
+            {card.stamp === 'trick-or-trade' ? (
+              <Text style={styles.countryText}>{`🎃 Carimbo Trick or Trade${card.stampYear ? ` ${card.stampYear}` : ''}`}</Text>
+            ) : null}
             {card.country ? (
               <View style={styles.countryRow}>
                 <Flag code={card.country} size={16} />
