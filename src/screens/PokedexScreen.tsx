@@ -17,7 +17,7 @@ import { artworkUrl, dexNumber, getSpecies, identifyCard, loadSpeciesCache, pars
 import type { PokemonCardBrief, Species } from '../pokedex';
 import type { PokedexCard } from '../storage';
 import { useStore } from '../store';
-import { CARD_RATIO, colors } from '../theme';
+import { CARD_RATIO, colors, finishColors } from '../theme';
 import { CATEGORY_LABELS, CATEGORY_ORDER, matchesQuery } from '../variants';
 import type { VariantCategory } from '../variants';
 
@@ -314,6 +314,7 @@ const PokedexTile = memo(function PokedexTile({
             ))}
           </View>
         ) : null}
+        {owned ? <VariantBadges cards={cards} /> : null}
         {cards.length > 1 ? (
           <View style={styles.countBadge}>
             <Text style={styles.countText}>{`×${cards.length}`}</Text>
@@ -326,6 +327,38 @@ const PokedexTile = memo(function PokedexTile({
     </Pressable>
   );
 });
+
+/** Versões diferentes da Normal (Reverse, Holo…) das cartas deste Pokémon, no pé da miniatura. */
+function VariantBadges({ cards }: { cards: PokedexCard[] }) {
+  const seen = new Map<string, string | undefined>();
+  for (const c of cards) {
+    const label = c.variantLabel ?? 'Normal';
+    if (label === 'Normal' && (!c.category || c.category === 'normal')) continue;
+    if (!seen.has(label)) seen.set(label, c.category);
+  }
+  if (!seen.size) return null;
+  const list = [...seen.entries()];
+  const shown = list.slice(0, 2);
+  return (
+    <View style={styles.variants} pointerEvents="none">
+      {shown.map(([label, cat]) => {
+        const fc = finishColors[cat === 'reverse' ? 'reverse' : cat === 'holo' ? 'holo' : 'special'];
+        return (
+          <View key={label} style={[styles.variantBadge, { backgroundColor: fc.bg }]}>
+            <Text style={[styles.variantText, { color: fc.fg }]} numberOfLines={1}>
+              {label}
+            </Text>
+          </View>
+        );
+      })}
+      {list.length > shown.length ? (
+        <View style={[styles.variantBadge, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
+          <Text style={styles.variantText}>{`+${list.length - shown.length}`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 function CardImage({ card, style }: { card: PokedexCard; style: any }) {
   const [failed, setFailed] = useState(false);
@@ -416,6 +449,9 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 11, marginTop: 4, fontWeight: '600' },
   flags: { position: 'absolute', top: 4, left: 4, flexDirection: 'row', gap: 3, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 7, paddingHorizontal: 3, paddingVertical: 2 },
+  variants: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+  variantBadge: { borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2, maxWidth: '100%', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 2, elevation: 2 },
+  variantText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   countBadge: { position: 'absolute', top: 4, right: 4, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
   countText: { color: '#1a1300', fontWeight: '900', fontSize: 11 },
   noImg: { alignItems: 'center', justifyContent: 'center', padding: 6, backgroundColor: colors.surface2 },
