@@ -396,7 +396,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCloud((c) => ({ ...c, lastSync: r.syncedAt, error: undefined, email: loadSession()?.user.email }));
       } while (again.current);
     } catch (e) {
-      setCloud((c) => ({ ...c, error: e instanceof CloudError ? e.message : 'Sem conexão com a nuvem agora.', email: loadSession()?.user.email }));
+      // mostra o motivo real (ajuda a descobrir por que um aparelho parou de sincronizar)
+      const detail = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : String(e).slice(0, 160);
+      const msg =
+        e instanceof CloudError
+          ? e.message
+          : /network|fetch|internet|timeout/i.test(detail)
+            ? 'Sem conexão com a nuvem agora.'
+            : `Erro ao sincronizar (${detail})`;
+      setCloud((c) => ({ ...c, error: msg, email: loadSession()?.user.email }));
     } finally {
       syncing.current = false;
       setCloud((c) => ({ ...c, syncing: false }));
