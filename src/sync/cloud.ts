@@ -191,3 +191,35 @@ export async function syncNow<T>(
 export function lastSyncedAt(): string | undefined {
   return kvReadJson<Base>(BASE)?.syncedAt;
 }
+
+// ---------- backups diários na nuvem (tabela colecao_backup, gravada pelo próprio Supabase toda madrugada) ----------
+
+export interface CloudBackup {
+  id: number;
+  created_at: string;
+  version: number | null;
+}
+
+/** Lista os backups diários (últimos 7 dias). null = ainda não configurado no Supabase. */
+export async function listCloudBackups(): Promise<CloudBackup[] | null> {
+  const s = await validSession();
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/colecao_backup?select=id,created_at,version&user_id=eq.${s.user.id}&order=created_at.desc`, {
+    headers: headers(s.access_token),
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) {
+    const t = await r.text();
+    if (/colecao_backup|42P01|PGRST20/.test(t)) return null;
+    throw new CloudError('Não foi possível ler os backups da nuvem.');
+  }
+  return r.json();
+}
+
+export async function loadCloudBackup(id: number): Promise<unknown> {
+  const s = await validSession();
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/colecao_backup?select=data&id=eq.${id}`, { headers: headers(s.access_token) });
+  if (!r.ok) throw new CloudError('Não foi possível baixar o backup.');
+  const rows = await r.json();
+  if (!rows[0]) throw new CloudError('Backup não encontrado.');
+  return rows[0].data;
+}

@@ -12,6 +12,8 @@ import { WEB_URL } from '../sync/config';
 import * as DocumentPicker from 'expo-document-picker';
 import { readBackupFile } from '../storage';
 import { countRemoved, listSnapshots } from '../sync/snapshots';
+import { listCloudBackups, loadCloudBackup } from '../sync/cloud';
+import type { CloudBackup } from '../sync/cloud';
 import type { SnapshotSummary } from '../sync/snapshots';
 import { formatDateTime } from '../collection';
 import { colors } from '../theme';
@@ -22,6 +24,41 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const { data, defaultCountry, setDefaultCountry, cloud, cloudSignIn, cloudSignOut, cloudSyncNow, restoreSnapshot } = useStore();
   const [versions, setVersions] = useState(() => listSnapshots());
   const [restored, setRestored] = useState<string | null>(null);
+  const [cloudBackups, setCloudBackups] = useState<CloudBackup[] | null | undefined>(undefined);
+  const [cloudMsg, setCloudMsg] = useState<string | null>(null);
+  const [busyBackup, setBusyBackup] = useState<number | null>(null);
+  React.useEffect(() => {
+    if (!cloud.email) return;
+    listCloudBackups()
+      .then(setCloudBackups)
+      .catch(() => setCloudBackups(undefined));
+  }, [cloud.email]);
+  const recoverCloud = async (b: CloudBackup) => {
+    setBusyBackup(b.id);
+    setCloudMsg(null);
+    try {
+      const d = await loadCloudBackup(b.id);
+      const missing = countRemoved(d, data);
+      if (!missing) {
+        setCloudMsg(`Tudo o que está no backup de ${formatDateTime(b.created_at)} já está na sua coleção.`);
+        return;
+      }
+      Alert.alert('Recuperar do backup', `Trazer de volta ${missing} ${missing === 1 ? 'item' : 'itens'} do backup de ${formatDateTime(b.created_at)}? Nada da coleção atual será apagado.`, [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Recuperar',
+          onPress: () => {
+            restoreSnapshot(d);
+            setCloudMsg(`Recuperado: ${missing} ${missing === 1 ? 'item' : 'itens'} do backup de ${formatDateTime(b.created_at)}.`);
+          },
+        },
+      ]);
+    } catch (e: any) {
+      setCloudMsg(e?.message ?? 'Não foi possível baixar o backup.');
+    } finally {
+      setBusyBackup(null);
+    }
+  };
   const [picking, setPicking] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -149,6 +186,33 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             </>
           )}
         </View>
+        {cloud.email ? (
+          <>
+            <Text style={[styles.section, { marginTop: 24 }]}>Backups diários na nuvem (7 dias)</Text>
+            <View style={[styles.group, { padding: 16 }]}>
+              <GlassShine r={20} />
+              <Text style={styles.rowHint}>
+                O banco de dados guarda sozinho uma cópia da coleção toda madrugada e apaga as com mais de 7 dias. “Recuperar o que falta”
+                traz de volta só o que não está na coleção atual.
+              </Text>
+              {cloudMsg ? <Text style={styles.ok}>{cloudMsg}</Text> : null}
+              {cloudBackups === undefined ? <ActivityIndicator color={colors.accent} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
+              {cloudBackups === null ? (
+                <Text style={[styles.rowHint, { marginTop: 10, color: colors.gold }]}>Os backups diários ainda não foram ativados no Supabase.</Text>
+              ) : null}
+              {cloudBackups && !cloudBackups.length ? <Text style={[styles.rowHint, { marginTop: 10 }]}>Nenhum backup ainda.</Text> : null}
+              {(cloudBackups ?? []).map((b) => (
+                <View key={b.id} style={styles.version}>
+                  <Text style={[styles.rowTitle, { flex: 1 }]}>{formatDateTime(b.created_at)}</Text>
+                  <Pressable style={[styles.btn, styles.btnPrimary]} onPress={() => recoverCloud(b)} disabled={busyBackup !== null}>
+                    {busyBackup === b.id ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimaryText}>Recuperar o que falta</Text>}
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
         <Text style={[styles.section, { marginTop: 24 }]}>Versões guardadas neste aparelho</Text>
         <View style={[styles.group, { padding: 16 }]}>
           <GlassShine r={20} />
