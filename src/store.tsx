@@ -4,10 +4,12 @@ import { cloudConfigured } from './sync/config';
 import { CloudError, lastSyncedAt, loadSession, signIn, signOut, syncNow } from './sync/cloud';
 import { deepEqual, merge3 } from './sync/merge';
 import type { StoredSet } from './api';
-import { allPossibleKeys, ownedKey } from './collection';
+import { allVariants, cardVariants, ownedKey } from './collection';
+import { canonicalOwnedKey, makeOwnedResolver } from './ownedKeys';
+import type { OwnedResolver } from './ownedKeys';
 import type { SetMode, SetPrefs } from './collection';
 import { deleteSetPrices } from './prices';
-import { AppData, CollectionEntry, dataSavedAt, deleteSet, loadData, normalizeData, PokedexCard, saveData, saveSet } from './storage';
+import { AppData, CollectionEntry, dataSavedAt, deleteSet, loadData, loadSet, normalizeData, PokedexCard, saveData, saveSet } from './storage';
 import { countRemoved, dailySnapshot, restoreMissing, saveSnapshot } from './sync/snapshots';
 import type { BoosterEntry, SpecialCard, SpecialCollection } from './storage';
 import { DEFAULT_COUNTRY } from './countries';
@@ -88,6 +90,46 @@ export interface CloudState {
   error?: string;
 }
 
+// ---------- marcações com chaves antigas (ver ownedKeys.ts) ----------
+const resolvers = new Map<string, { owned: unknown; set: unknown; custom: unknown; r: OwnedResolver }>();
+function resolveOwned(d: AppData, setId: string, key: string): string | undefined {
+  const o = d.owned[setId];
+  if (!o) return undefined;
+  if (o[key] !== undefined) return key;
+  const set = loadSet(setId);
+  const custom = d.custom[setId];
+  let hit = resolvers.get(setId);
+  if (!hit || hit.owned !== o || hit.set !== set || hit.custom !== custom) {
+    const ign = new Set(set?.ignoredStamps ?? []);
+    let byId: Map<string, StoredSet['cards'][number]> | null = null;
+    const card = (id: string) => {
+      if (!set) return undefined;
+      byId ??= new Map(set.cards.map((c) => [c.id, c]));
+      return byId.get(id);
+    };
+    hit = {
+      owned: o,
+      set,
+      custom,
+      r: makeOwnedResolver(
+        o,
+        ign,
+        (id) => {
+          const c = card(id);
+          const v = set && c ? cardVariants(set, c, { mode: 'principal', custom })[0] : undefined;
+          return v ? ownedKey(id, v.key) : undefined;
+        },
+        (id) => {
+          const c = card(id);
+          return new Set(set && c ? allVariants(set, c, custom).map((v) => canonicalOwnedKey(ownedKey(id, v.key), ign)) : []);
+        },
+      ),
+    };
+    resolvers.set(setId, hit);
+  }
+  return hit.r.resolve(key);
+}
+
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -111,9 +153,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [data]);
 
   const owned = data.owned;
-  const isOwned = useCallback((setId: string, key: string) => !!owned[setId]?.[key], [owned]);
-  const ownedCountry = useCallback((setId: string, key: string) => owned[setId]?.[key], [owned]);
-  const ownedSince = useCallback((setId: string, key: string) => data.ownedAt?.[setId]?.[key], [data.ownedAt]);
+  const isOwned = useCallback((setId: string, key: string) => resolveOwned(data, setId, key) !== undefined, [owned, data.custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ownedCountry = useCallback((setId: string, key: string) => {
+    const k = resolveOwned(data, setId, key);
+    return k === undefined ? undefined : owned[setId]?.[k];
+  }, [owned, data.custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ownedSince = useCallback((setId: string, key: string) => data.ownedAt?.[setId]?.[resolveOwned(data, setId, key) ?? key], [data.ownedAt, owned]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // registra data e hora ao marcar e apaga ao desmarcar
   const stampOwned = (d: AppData, setId: string, cur: Record<string, string>): AppData['ownedAt'] => {
@@ -130,8 +175,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setData((d) => {
       const cur = { ...(d.owned[setId] ?? {}) };
       for (const k of keys) {
-        if (value) cur[k] = cur[k] ?? d.settings?.defaultCountry ?? DEFAULT_COUNTRY;
-        else delete cur[k];
+        const have = resolveOwned(d, setId, k);
+        if (value) {
+          if (have === undefined) cur[k] = d.settings?.defaultCountry ?? DEFAULT_COUNTRY;
+        } else {
+          delete cur[k];
+          if (have !== undefined) delete cur[have];
+        }
       }
       return { ...d, owned: { ...d.owned, [setId]: cur }, ownedAt: stampOwned(d, setId, cur) };
     });
@@ -140,7 +190,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toggleOwned = useCallback((setId: string, key: string) => {
     setData((d) => {
       const cur = { ...(d.owned[setId] ?? {}) };
-      if (cur[key]) delete cur[key];
+      const have = resolveOwned(d, setId, key);
+      if (have !== undefined) delete cur[have];
       else cur[key] = d.settings?.defaultCountry ?? DEFAULT_COUNTRY;
       return { ...d, owned: { ...d.owned, [setId]: cur }, ownedAt: stampOwned(d, setId, cur) };
     });
@@ -148,7 +199,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setCountry = useCallback((setId: string, key: string, country: string) => {
     setData((d) => {
-      const cur = { ...(d.owned[setId] ?? {}), [key]: country };
+      const cur = { ...(d.owned[setId] ?? {}), [resolveOwned(d, setId, key) ?? key]: country };
       return { ...d, owned: { ...d.owned, [setId]: cur }, ownedAt: stampOwned(d, setId, cur) };
     });
   }, []);
@@ -171,11 +222,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addedAt: prev?.addedAt ?? new Date().toISOString(),
         totalCards: set.cards.length,
       };
-      // remove marcações de variantes que deixaram de existir
-      const valid = allPossibleKeys(set, d.custom[set.id]);
-      const owned = Object.fromEntries(Object.entries(d.owned[set.id] ?? {}).filter(([k]) => valid.has(k)));
+      // As marcações NÃO são apagadas quando a fonte de cartas muda os dados da expansão: outro aparelho
+      // (com os dados antigos) pode estar usando a chave antiga, e ela continua valendo (ver ownedKeys.ts).
       const others = d.collections.filter((c) => c.setId !== set.id);
-      return { ...d, collections: [entry, ...others], owned: { ...d.owned, [set.id]: owned } };
+      return { ...d, collections: [entry, ...others] };
     });
   }, []);
 
